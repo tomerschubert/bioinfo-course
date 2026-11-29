@@ -6,7 +6,7 @@ My hands-on path into bioinformatics with Python and Biopython.
 - `scripts/gc_content.py` – Finds GC% and length of each sequence in a FASTA file
 - `scripts/revcomp.py` – Creates a reverse complement of a DNA sequence
 - `scripts/codons.py` – Splits DNA into codons and finds the first open reading frame (ATG to stop)
-- 'scripts/codons.py' - Translates the first open reading frame from codons to amino acids
+- `scripts/codons.py` - Translates the first open reading frame from codons to amino acids
 
 ## How to run
 ```
