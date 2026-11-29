@@ -1,6 +1,6 @@
 # bioinfo-course
 
-My hands-on path into bioinformatics with Python and Biopython.
+My hands-on journey to bioinformatics with Python and Biopython.
 
 ## Scripts
 - `scripts/gc_content.py` – Finds GC% and length of each sequence in a FASTA file
