@@ -33,6 +33,13 @@ The table has one row per sequence with its name, length and GC%. If the file na
 - `scripts/gene_table.py` – Turns a genome FASTA into a CSV table of gene name, length and GC%
 - `scripts/explore.py` – Explores that table with pandas: averages, sorting and filtering
 
+## Skills practised
+- **Terminal:** navigating folders, inspecting big files without opening them (`head`, `less`, `wc`, `grep`), combining tools with pipes (`|`, `sort`, `tail`), downloading data with `curl`
+- **Python:** strings and slicing, lists, loops and `if`, dictionaries, functions, reading command-line arguments (`sys.argv`), handling bad input, writing files
+- **Biopython:** reading FASTA files with `SeqIO`, translating DNA, using the standard codon table
+- **pandas:** building tables, sorting, filtering and counting, saving CSV files
+- **Git and GitHub:** commits, `.gitignore` for large data, keeping a project documented
+
 ## Data
 The yeast (*S. cerevisiae*, R64) protein-coding sequences come from NCBI and are not stored in this repository. To download them into `data/`:
 
