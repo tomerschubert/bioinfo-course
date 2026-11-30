@@ -2,7 +2,7 @@
 
 My hands-on journey into bioinformatics with Python and Biopython.
 
-## Main tool: `fasta_stats.py`
+## Main tool: [`fasta_stats.py`](scripts/fasta_stats.py)
 A command-line tool that summarises any FASTA file and saves a per-sequence table.
 
 ```
@@ -26,14 +26,16 @@ Saved table to results/yeast_cds.fna_stats.csv
 The table has one row per sequence with its name, length and GC%. If the file name is missing or wrong, the tool prints a short help message instead of crashing.
 
 ## Other scripts (step by step from the course)
-- `scripts/gc_content.py` – Finds GC% and length of each sequence in a FASTA file
-- `scripts/revcomp.py` – Creates a reverse complement of a DNA sequence
-- `scripts/codons.py` – Splits DNA into codons and finds the first open reading frame (ATG to stop)
-- `scripts/translate.py` – Translates DNA to protein with a codon dictionary; output matches Biopython
-- `scripts/gene_table.py` – Turns a genome FASTA into a CSV table of gene name, length and GC%
-- `scripts/explore.py` – Explores that table with pandas: averages, sorting and filtering
+- [`scripts/gc_content.py`](scripts/gc_content.py) – Finds GC% and length of each sequence in a FASTA file
+- [`scripts/revcomp.py`](scripts/revcomp.py) – Creates a reverse complement of a DNA sequence
+- [`scripts/codons.py`](scripts/codons.py) – Splits DNA into codons and finds the first open reading frame (ATG to stop)
+- [`scripts/translate.py`](scripts/translate.py) – Translates DNA to protein with a codon dictionary; output matches Biopython
+- [`scripts/gene_table.py`](scripts/gene_table.py) – Turns a genome FASTA into a CSV table of gene name, length and GC%
+- [`scripts/explore.py`](scripts/explore.py) – Explores that table with pandas: averages, sorting and filtering
 
 ## Skills practised
+My notes on everything below are in the [cheat sheet](CHEATSHEET.md).
+
 - **Terminal:** navigating folders, inspecting big files without opening them (`head`, `less`, `wc`, `grep`), combining tools with pipes (`|`, `sort`, `tail`), downloading data with `curl`
 - **Python:** strings and slicing, lists, loops and `if`, dictionaries, functions, reading command-line arguments (`sys.argv`), handling bad input, writing files
 - **Biopython:** reading FASTA files with `SeqIO`, translating DNA, using the standard codon table

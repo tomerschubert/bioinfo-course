@@ -16,9 +16,12 @@
 | `cp a b` | copy a file |
 | `mv a b` | move or rename a file |
 | `rmdir folder` | remove an empty folder |
+| `rm file` | delete a file for good (no Trash!) |
 | Tab | auto-complete names |
 | Ctrl + C | cancel / escape a stuck command |
 | q | quit a viewer like `less`, `git log` or `(END)` |
+| `history \| grep word` | find old commands containing a word |
+| Ctrl + R | search command history as you type |
 
 ## Looking at files
 | Command | What it does |
@@ -53,6 +56,41 @@
 - Functions: `def translate(seq): ... return protein`
 - Biopython: `SeqIO.parse("file.fasta", "fasta")`, `record.id`, `record.seq`, `Seq(s).translate()`
 
+## Writing files (Python)
+- Open for writing: `out = open("results/table.csv", "w")`, then `out.write("text\n")`, then `out.close()`
+- `\n` = new line
+- f-strings: `f"{gene},{len(seq)},{gc:.1f}\n"` puts values inside text; `:.1f` = 1 decimal place
+- Built-ins for lists of numbers: `sum(x)`, `min(x)`, `max(x)`, `len(x)`, `round(n, 1)`
+
+## Command-line tools (Python)
+| Code | What it does |
+|---|---|
+| `import sys` / `import os` | load the system and file tools |
+| `sys.argv` | list of words typed after `python`; `sys.argv[1]` = first argument |
+| `len(sys.argv) != 2` | check the user gave exactly one argument (`!=` means "not equal") |
+| `os.path.exists(path)` | does this file exist? |
+| `sys.exit(1)` | stop the program (1 = something went wrong) |
+| `os.makedirs("results", exist_ok=True)` | create a folder if it's missing |
+| `os.path.basename("data/x.fa")` | just the file name: `x.fa` |
+
+My tool: `python scripts/fasta_stats.py <fasta_file>` prints a summary and saves `results/<file>_stats.csv`.
+
+## pandas
+| Code | What it does |
+|---|---|
+| `import pandas as pd` | load pandas |
+| `df = pd.read_csv("file.csv")` | load a table |
+| `df.head()` / `df.shape` | first 5 rows / (rows, columns) |
+| `df["gc"]` / `df["gc"].mean()` | one column / its average |
+| `df.sort_values("length", ascending=False)` | sort, biggest first |
+| `df[df["gc"] > 45]` | filter: keep rows where the condition is true |
+| `len(df[df["gene"] == "unknown"])` | count rows that match |
+| `df["gene"].value_counts()` | count each value, most common first |
+| `pd.DataFrame({"name": names, "gc": gcs})` | build a table from lists |
+| `df.to_csv("out.csv", index=False)` | save a table without row numbers |
+
+The number on the left of pandas output is the row's original position (the index).
+
 ## Git
 | Command | What it does |
 |---|---|
@@ -72,3 +110,13 @@
 - `dquote>` prompt: a quote isn't closed. Press Ctrl + C.
 - `BrokenPipeError` after `| head`: harmless.
 - `command not found: ❯`: don't copy the prompt symbol.
+- `ModuleNotFoundError: No module named 'Bio'`: the environment isn't active. Run `conda activate bioinfo`.
+- `>>>` prompt: you're inside interactive Python. Type `exit()` or press Ctrl + D.
+- `KeyError` when slicing: you gave a dictionary where a string was expected.
+- `Format string 'FASTA' should be lower case`: use `"fasta"`.
+- Terminal does nothing after a command: it may be waiting for input (e.g. `grep` without a file). Press Ctrl + C.
+- Yellow squiggle under an import in VS Code: Cmd + Shift + P, "Python: Select Interpreter", choose bioinfo.
+
+## VS Code
+- New file in the right place: right-click the folder, New File, type only the name.
+- Cmd + S = save (a dot on the tab means unsaved). Cmd + Shift + V = Markdown preview.
