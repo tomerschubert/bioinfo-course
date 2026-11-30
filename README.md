@@ -2,7 +2,30 @@
 
 My hands-on journey into bioinformatics with Python and Biopython.
 
-## Scripts
+## Main tool: `fasta_stats.py`
+A command-line tool that summarises any FASTA file and saves a per-sequence table.
+
+```
+conda activate bioinfo
+python scripts/fasta_stats.py data/yeast_cds.fna
+```
+
+Example output on the yeast protein-coding genes:
+
+```
+File: data/yeast_cds.fna
+Sequences: 6027
+Total length: 8825064
+Shortest: 51
+Longest: 14733
+Average length: 1464.3
+Average GC%: 40.2
+Saved table to results/yeast_cds.fna_stats.csv
+```
+
+The table has one row per sequence with its name, length and GC%. If the file name is missing or wrong, the tool prints a short help message instead of crashing.
+
+## Other scripts (step by step from the course)
 - `scripts/gc_content.py` – Finds GC% and length of each sequence in a FASTA file
 - `scripts/revcomp.py` – Creates a reverse complement of a DNA sequence
 - `scripts/codons.py` – Splits DNA into codons and finds the first open reading frame (ATG to stop)
@@ -25,7 +48,7 @@ gunzip yeast_cds.fna.gz
 - Longest gene: REA1 (midasin), 14,733 bp
 - Most GC-rich gene: SRX1 (sulfiredoxin), 59.1%
 
-## How to run
+## How to run the other scripts
 ```
 conda activate bioinfo
 python scripts/gc_content.py
