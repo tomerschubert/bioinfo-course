@@ -40,6 +40,56 @@ Conda installs tools into its own folder (`/opt/anaconda3/envs/...`), so it does
 - Keep projects side by side, never one Git repo inside another.
 - Run a script from another project with its full path: `python ~/bioinfo-course/scripts/fasta_stats.py file`
 
+### Recipe: from nothing to quality reports
+Run one line at a time. Replace SRR... with the run number from `samples.csv`.
+
+| Step | Command | What it does |
+|---|---|---|
+| 1 | `conda activate rnaseq` | turn on the RNA-seq tools |
+| 2 | `mkdir ~/yeast-rnaseq` then `cd ~/yeast-rnaseq` then `git init` | make the project and start Git |
+| 3 | `mkdir -p data/raw results/fastqc` | make folders (`-p` = folders inside folders, no error if they exist) |
+| 4 | `echo "data/" > .gitignore` then `echo "results/" >> .gitignore` | keep big files out of Git |
+| 5 | `df -h ~` | check free disk space ("Avail") |
+| 6 | `cd data/raw` | downloads go here |
+| 7 | `curl -O https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR252/0XX/SRRxxxxxxxx/SRRxxxxxxxx.fastq.gz` | download one sample's reads |
+| 8 | `cd ~/yeast-rnaseq` | back to the project folder |
+| 9 | `ls -lh data/raw` | check file sizes (each a few hundred MB) |
+| 10 | `gunzip -c data/raw/SRR....fastq.gz \| head -8` | peek at the first 2 reads |
+| 11 | `gunzip -c data/raw/SRR....fastq.gz \| wc -l` | count lines; divide by 4 = number of reads |
+| 12 | `fastqc --outdir results/fastqc data/raw/*.fastq.gz` | quality report for every file (`*` = all matching files) |
+| 13 | `open results/fastqc/SRR...._fastqc.html` | view a report in the browser |
+
+### Downloading from ENA
+- Link: ENA project page > row of the run > "FASTQ FTP" column > right-click > Copy Link.
+- Change `ftp://` to `https://` (more reliable).
+- `-O` is the capital letter O (keep the file's name). `-0` (zero) is something else.
+- Link pattern for these runs: `.../vol1/fastq/SRR252/0` + last 2 digits + `/SRRnumber/SRRnumber.fastq.gz` (e.g. SRR25248676 is in `SRR252/076/`).
+- Stuck at 0 bytes: Ctrl + C, run fewer downloads at once (ENA limits them), then up arrow + Enter to retry.
+- `curl -C - -O URL` resumes a broken download.
+- Cmd + T opens a new terminal tab (it starts in the home folder, so `cd` again).
+
+### Reading a FASTQ file (4 lines per read)
+| Line | Example | Meaning |
+|---|---|---|
+| 1 | `@SRR25248677.1 K00408:...:4:1101:3457:1297/1` | read name: run, read number, machine, lane, spot on the chip; `/1` = single-end |
+| 2 | `TTGTCGTTGAAAG...` | the sequence (50 bases here) |
+| 3 | `+` | separator |
+| 4 | `?????...` | quality, one symbol per base; `?` = Q30 = 1 in 1,000 chance of error |
+
+### Reading a FastQC report
+- Basic Statistics: Total Sequences = number of reads; %GC should be ~40 for yeast (my genes: 40.2%).
+- Must pass: Per base sequence quality, Per base N content, Adapter Content.
+- Normal to fail in RNA-seq: Per base sequence content (uneven first ~10 bases from random priming) and Sequence Duplication Levels (busy genes give many identical reads).
+- Samples can have different read numbers (my heat shock files are ~2x the controls), so never compare raw counts: normalise first (salmon TPM, DESeq2 later).
+
+### My samples so far
+| Run | Sample | Reads |
+|---|---|---|
+| SRR25248677 | Control A | 11,797,269 |
+| SRR25248676 | Control B | 11,958,075 |
+| SRR25248679 | Heat shock A | (to fill in) |
+| SRR25248678 | Heat shock B | (to fill in) |
+
 ## Moving around (terminal)
 | Command | What it does |
 |---|---|
@@ -152,6 +202,9 @@ The number on the left of pandas output is the row's original position (the inde
 - `UnavailableInvalidChannel ... 404`: the channel name is misspelled (it's `conda-forge`, with a dash).
 - `Channel "defaults" has the following notices`: just announcements, not errors. Answer `y` at `Proceed ([y]/n)?`.
 - `command not found: fastp` (or salmon, fastqc): the rnaseq environment isn't active.
+- `fastqc: error: unrecognized arguments: -o`: my FastQC version wants `--outdir`. Read the usage list in the error for the right option names.
+- curl prints `Warning: Binary output can mess up your terminal`: I typed `-0` (zero) instead of `-O` (letter).
+- `gunzip: can't stat ... No such file`: the file isn't in this folder. Run `pwd` and `ls`.
 - Yellow squiggle under an import in VS Code: Cmd + Shift + P, "Python: Select Interpreter", choose bioinfo.
 
 ## VS Code
