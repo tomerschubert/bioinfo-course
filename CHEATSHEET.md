@@ -3,8 +3,42 @@
 ## Starting a session
 | Command | What it does |
 |---|---|
-| `conda activate bioinfo` | turn on the course Python environment |
-| `cd ~/bioinfo-course` | go to the project folder |
+| `conda activate bioinfo` | for Python scripts, in `~/bioinfo-course` |
+| `conda activate rnaseq` | for the RNA-seq tools, in `~/yeast-rnaseq` |
+| `cd ~/bioinfo-course` / `cd ~/yeast-rnaseq` | go to a project folder |
+
+## Environments (conda)
+An environment is a separate box of installed programs. Keeping tools in different boxes stops them from breaking each other. The active one shows in brackets at the start of the prompt, e.g. `(rnaseq)`.
+
+| My environment | What's inside | Use it for |
+|---|---|---|
+| `bioinfo` | Python 3.12, Biopython, pandas, gh | my Python scripts and GitHub |
+| `rnaseq` | FastQC 0.13, fastp 1.4, salmon 2.12 | the RNA-seq pipeline |
+
+| Command | What it does |
+|---|---|
+| `conda activate name` / `conda deactivate` | turn an environment on / off |
+| `conda env list` | list my environments (* = active) |
+| `conda list` | list what's installed in the active one |
+| `conda create -n rnaseq -c conda-forge -c bioconda fastqc fastp salmon` | make a new environment and install tools into it |
+| `-c channel` | where conda looks for packages; bioconda = bio tools, conda-forge = everything else |
+| `tool --version` | check a tool installed correctly |
+
+Conda installs tools into its own folder (`/opt/anaconda3/envs/...`), so it doesn't matter which folder I'm in when installing.
+
+## RNA-seq project (~/yeast-rnaseq)
+- Dataset: PRJNA994119, yeast heat shock, single-end Illumina reads. Runs (SRR numbers) are listed in `samples.csv`.
+- Core comparison: control A, B vs heat shock A, B.
+- The tools, in pipeline order:
+
+| Tool | Job |
+|---|---|
+| FastQC | quality report: is my data OK? |
+| fastp | cleans reads (trims adapters and bad-quality ends) |
+| salmon | matches reads to genes and counts them |
+
+- Keep projects side by side, never one Git repo inside another.
+- Run a script from another project with its full path: `python ~/bioinfo-course/scripts/fasta_stats.py file`
 
 ## Moving around (terminal)
 | Command | What it does |
@@ -115,6 +149,9 @@ The number on the left of pandas output is the row's original position (the inde
 - `KeyError` when slicing: you gave a dictionary where a string was expected.
 - `Format string 'FASTA' should be lower case`: use `"fasta"`.
 - Terminal does nothing after a command: it may be waiting for input (e.g. `grep` without a file). Press Ctrl + C.
+- `UnavailableInvalidChannel ... 404`: the channel name is misspelled (it's `conda-forge`, with a dash).
+- `Channel "defaults" has the following notices`: just announcements, not errors. Answer `y` at `Proceed ([y]/n)?`.
+- `command not found: fastp` (or salmon, fastqc): the rnaseq environment isn't active.
 - Yellow squiggle under an import in VS Code: Cmd + Shift + P, "Python: Select Interpreter", choose bioinfo.
 
 ## VS Code
