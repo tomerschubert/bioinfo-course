@@ -82,14 +82,6 @@ Run one line at a time. Replace SRR... with the run number from `samples.csv`.
 - Normal to fail in RNA-seq: Per base sequence content (uneven first ~10 bases from random priming) and Sequence Duplication Levels (busy genes give many identical reads).
 - Samples can have different read numbers (my heat shock files are ~2x the controls), so never compare raw counts: normalise first (salmon TPM, DESeq2 later).
 
-### My samples so far
-| Run | Sample | Reads |
-|---|---|---|
-| SRR25248677 | Control A | 11,797,269 |
-| SRR25248676 | Control B | 11,958,075 |
-| SRR25248679 | Heat shock A | (to fill in) |
-| SRR25248678 | Heat shock B | (to fill in) |
-
 ## Moving around (terminal)
 | Command | What it does |
 |---|---|
