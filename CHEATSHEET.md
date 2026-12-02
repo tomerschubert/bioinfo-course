@@ -40,7 +40,7 @@ Conda installs tools into its own folder (`/opt/anaconda3/envs/...`), so it does
 - Keep projects side by side, never one Git repo inside another.
 - Run a script from another project with its full path: `python ~/bioinfo-course/scripts/fasta_stats.py file`
 
-### Recipe: from nothing to quality reports
+### Recipe part 1: download and quality check
 Run one line at a time. Replace SRR... with the run number from `samples.csv`.
 
 | Step | Command | What it does |
@@ -76,11 +76,93 @@ Run one line at a time. Replace SRR... with the run number from `samples.csv`.
 | 3 | `+` | separator |
 | 4 | `?????...` | quality, one symbol per base; `?` = Q30 = 1 in 1,000 chance of error |
 
+ENA's files had `?` on every base (flattened quality). NCBI's copy (Heat Shock A) has the real, varying scores.
+
 ### Reading a FastQC report
 - Basic Statistics: Total Sequences = number of reads; %GC should be ~40 for yeast (my genes: 40.2%).
 - Must pass: Per base sequence quality, Per base N content, Adapter Content.
 - Normal to fail in RNA-seq: Per base sequence content (uneven first ~10 bases from random priming) and Sequence Duplication Levels (busy genes give many identical reads).
 - Samples can have different read numbers (my heat shock files are ~2x the controls), so never compare raw counts: normalise first (salmon TPM, DESeq2 later).
+
+### Plan B: download from NCBI (when ENA is slow)
+| Command | What it does |
+|---|---|
+| `conda create -n sra -c conda-forge -c bioconda sra-tools` | install the NCBI tool in its own environment (once) |
+| `conda activate sra` | turn it on |
+| `fasterq-dump --progress SRR25248679` | download and convert to plain `.fastq` (big, ~6 GB) |
+| `gzip SRR25248679.fastq` | compress to `.fastq.gz` (silent, takes minutes; done when the prompt returns) |
+| `gunzip -t file.fastq.gz` | check a gz file is complete (no output = OK) |
+
+### Recipe part 2: clean and count
+Run from `~/yeast-rnaseq`.
+
+| Step | Command | What it does |
+|---|---|---|
+| 14 | `conda activate rnaseq` | tools environment |
+| 15 | `mkdir -p data/clean results/fastp` | folders for clean reads and reports |
+| 16 | fastp loop (below) | clean all samples |
+| 17 | `mkdir -p ref` then `cp ~/bioinfo-course/data/yeast_cds.fna ref/` | gene sequences for salmon |
+| 18 | `echo "ref/" >> .gitignore` | keep reference files out of Git |
+| 19 | `salmon index -t ref/yeast_cds.fna -i ref/salmon_index -k 25` | build the lookup table (once) |
+| 20 | salmon loop (below) | count reads per gene for all samples |
+| 21 | `conda activate bioinfo` then `python scripts/merge_counts.py` | one table with gene names + fold change -> `results/tpm_table.csv` |
+
+fastp loop (type each fastp/salmon command as ONE line):
+
+    for run in SRR25248677 SRR25248676 SRR25248679 SRR25248678
+    do
+    fastp -i data/raw/$run.fastq.gz -o data/clean/$run.fastq.gz --html results/fastp/$run.html --json results/fastp/$run.json --cut_front --cut_tail
+    done
+
+salmon loop:
+
+    for run in SRR25248677 SRR25248676 SRR25248679 SRR25248678
+    do
+    salmon quant -i ref/salmon_index -l A -r data/clean/$run.fastq.gz -p 4 -o results/salmon/$run
+    done
+
+### Shell for loops
+- `for run in A B C` / `do` / ... / `done`: repeat the commands once per item.
+- `$run` = "the value of the variable run" (like a Python variable).
+- The prompt shows `for>` while it waits for `done`.
+- `\` at the end of a line = "command continues on the next line". Nothing (not even a space) may come after it. Safer: write the command on one line.
+- `cmd1 && cmd2` runs cmd2 only if cmd1 worked.
+
+### fastp options and output
+| Option | Meaning |
+|---|---|
+| `-i` / `-o` | input / output reads |
+| `--html` / `--json` | report for me / for programs (MultiQC) |
+| `--cut_front --cut_tail` | trim weak bases from both ends (window of 4 bases, average below Q20) |
+
+- Read the "Filtering result" block: reads passed, failed (low quality, too many N, too short).
+- My data: >99.99% of reads kept, no adapters, duplication 65-75% (normal for RNA-seq).
+- Q20 / Q30 = share of bases at least that good. Above ~80% Q30 is good.
+
+### salmon options and output
+| Option | Meaning |
+|---|---|
+| `salmon index -t genes.fna -i folder -k 25` | build the index; `-k` = piece length (smaller for short reads) |
+| `salmon quant -i index` | count reads against the index |
+| `-l A` | detect library type automatically (mine: SR = stranded) |
+| `-r file` | single-end reads |
+| `-p 4` | use 4 processor cores |
+| `-o folder` | output folder per sample |
+
+- The "quantified (xx%)" line = share of reads assigned to genes. 80-90% is good (mine: 84-87%).
+- Output: `results/salmon/<run>/quant.sf`, one row per gene.
+
+| quant.sf column | Meaning |
+|---|---|
+| Name | ID from the FASTA header (`..._cds_NP_xxxxxx.x_n`; the NP part is the protein ID) |
+| Length / EffectiveLength | gene length / length adjusted for where reads can land |
+| TPM | expression normalised for gene length and sequencing depth: compare THIS between samples |
+| NumReads | raw read count (can be a fraction when a read matches 2 genes) |
+
+- Top genes: `sort -k5 -gr results/salmon/<run>/quant.sf | head -5`
+- Gene name for an ID: `grep "NP_011708.3" ref/yeast_cds.fna` (look for `[gene=...]`)
+- One gene in all samples: `grep "NP_116640.1" results/salmon/*/quant.sf`
+- Fold change = heat shock / control (TPM averages). 55 = 55x up, 0.1 = 10x down. `+1` on both sides avoids dividing by 0.
 
 ## Moving around (terminal)
 | Command | What it does |
@@ -164,6 +246,11 @@ My tool: `python scripts/fasta_stats.py <fasta_file>` prints a summary and saves
 | `df["gene"].value_counts()` | count each value, most common first |
 | `pd.DataFrame({"name": names, "gc": gcs})` | build a table from lists |
 | `df.to_csv("out.csv", index=False)` | save a table without row numbers |
+| `pd.read_csv("quant.sf", sep="\t")` | read a tab-separated file |
+| `df["gene"] = df["Name"].map(my_dict)` | new column by looking up each value in a dictionary |
+| `df[["gene", "TPM"]]` | pick several columns (double brackets) |
+| `df.insert(0, "gene", values)` | add a column at position 0 (first) |
+| `df["mean"] = (df["a"] + df["b"]) / 2` | calculate a new column from others |
 
 The number on the left of pandas output is the row's original position (the index).
 
@@ -197,8 +284,15 @@ The number on the left of pandas output is the row's original position (the inde
 - `fastqc: error: unrecognized arguments: -o`: my FastQC version wants `--outdir`. Read the usage list in the error for the right option names.
 - curl prints `Warning: Binary output can mess up your terminal`: I typed `-0` (zero) instead of `-O` (letter).
 - `gunzip: can't stat ... No such file`: the file isn't in this folder. Run `pwd` and `ls`.
+- `undefined option: --htmlresults/...` (plus a huge help text): a space is missing. Only the FIRST line of a long error matters.
+- `command not found: --html`: a `\` line break failed (space after it). Put the command on one line.
+- `cp: ref: No such file or directory`: the folder doesn't exist yet (`mkdir -p ref` first). When errors come in a chain, fix the first one.
+- `zsh: permission denied: scripts/x.py`: I forgot `python` at the start.
+- `No module named 'pandas'` in yeast-rnaseq: Python scripts need `conda activate bioinfo`; tools need `rnaseq`.
+- Script output didn't change after editing: not saved, or VS Code was editing a copy in another folder (hover over the tab to see its path).
 - Yellow squiggle under an import in VS Code: Cmd + Shift + P, "Python: Select Interpreter", choose bioinfo.
 
 ## VS Code
 - New file in the right place: right-click the folder, New File, type only the name.
 - Cmd + S = save (a dot on the tab means unsaved). Cmd + Shift + V = Markdown preview.
+- File > Open Folder: open the project I'm working on (the sidebar title shows which). Run scripts from the terminal with `python ...`, not the play button, so I know which folder they run from.
