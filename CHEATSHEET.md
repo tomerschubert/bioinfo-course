@@ -37,6 +37,8 @@ Conda installs tools into its own folder (`/opt/anaconda3/envs/...`), so it does
 | FastQC | quality report: is my data OK? |
 | fastp | cleans reads (trims adapters and bad-quality ends) |
 | salmon | matches reads to genes and counts them |
+| MultiQC | combines all FastQC and fastp reports into one page |
+| Snakemake | runs all the steps in order, and only reruns what changed |
 
 - Keep projects side by side, never one Git repo inside another.
 - Run a script from another project with its full path: `python ~/bioinfo-course/scripts/fasta_stats.py file`
