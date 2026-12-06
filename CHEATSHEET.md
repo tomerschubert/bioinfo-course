@@ -13,7 +13,7 @@ An environment is a separate box of installed programs. Keeping tools in differe
 | My environment | What's inside | Use it for |
 |---|---|---|
 | `bioinfo` | Python 3.12, Biopython, pandas, gh | my Python scripts and GitHub |
-| `rnaseq` | FastQC 0.13, fastp 1.4, salmon 2.12 | the RNA-seq pipeline |
+| `rnaseq` | FastQC, fastp, salmon, Snakemake, MultiQC, pandas, Biopython, graphviz | the whole RNA-seq pipeline |
 
 | Command | What it does |
 |---|---|
@@ -23,6 +23,7 @@ An environment is a separate box of installed programs. Keeping tools in differe
 | `conda create -n rnaseq -c conda-forge -c bioconda fastqc fastp salmon` | make a new environment and install tools into it |
 | `-c channel` | where conda looks for packages; bioconda = bio tools, conda-forge = everything else |
 | `tool --version` | check a tool installed correctly |
+| `conda env create -f environment.yml` | make an environment from a project's recipe file |
 
 Conda installs tools into its own folder (`/opt/anaconda3/envs/...`), so it doesn't matter which folder I'm in when installing.
 
@@ -39,6 +40,49 @@ Conda installs tools into its own folder (`/opt/anaconda3/envs/...`), so it does
 
 - Keep projects side by side, never one Git repo inside another.
 - Run a script from another project with its full path: `python ~/bioinfo-course/scripts/fasta_stats.py file`
+
+### Running the pipeline with Snakemake (the normal way now)
+Run from `~/yeast-rnaseq` with `conda activate rnaseq`. The recipes below are the manual steps that Snakemake now does for me.
+
+| Command | What it does |
+|---|---|
+| `snakemake -n` | dry run: show what would run and why, without running |
+| `snakemake -c 4` | run everything that's missing or out of date, using 4 cores |
+| `snakemake -c 4 --forceall` | redo every step |
+| `snakemake --rulegraph \| dot -Tpng > docs/pipeline.png` | draw the pipeline diagram |
+| `open results/multiqc/multiqc_report.html` | open the combined QC report |
+
+Files: `Snakefile` (the rules), `config.yaml` (settings), `samples.csv` (sample list), `environment.yml` (tools).
+
+How a rule looks (indent: 4 spaces for `input:` etc., 8 for their contents):
+
+    rule fastp:
+        input:
+            "data/raw/{run}.fastq.gz"
+        output:
+            fastq="data/clean/{run}.fastq.gz",
+            json="results/fastp/{run}.json"
+        params:
+            options=config["fastp_options"]
+        shell:
+            "fastp -i {input} -o {output.fastq} --json {output.json} {params.options}"
+
+| Word | Meaning |
+|---|---|
+| rule | one step: output made from input with a command |
+| `{run}` | wildcard: filled in with each sample ID |
+| `expand("x/{run}.txt", run=RUNS)` | list of files, one per sample |
+| `rule all` | first rule; lists the final files I want |
+| `{output.fastq}` | a named output; same for input and params |
+| `threads: 4` / `{threads}` | cores a rule may use |
+| `directory(...)` | output is a whole folder |
+| `config["name"]` | a setting from `config.yaml` |
+| "Nothing to be done" | everything is up to date |
+| "Code/params have changed" | I edited a rule, so its outputs (and everything after) rerun |
+| "missing provenance/metadata" | files made outside Snakemake; `--forceall` once fixes it |
+
+### Asking an AI for pipeline code
+A good request names: the inputs (all samples or one?), the exact output file and folder (never an existing file!), the tool and its settings, and how it joins the pipeline (add it to `rule all`). Then read the code and predict what `snakemake -n` will do before running it.
 
 ### Recipe part 1: download and quality check
 Run one line at a time. Replace SRR... with the run number from `samples.csv`.
@@ -264,8 +308,10 @@ The number on the left of pandas output is the row's original position (the inde
 | `git push` | send commits to GitHub |
 | `git log --oneline` | history |
 | `git mv a b` | move/rename a tracked file |
+| `git rm file` | delete a tracked file and record the deletion |
 | `git restore file` | undo uncommitted changes to a file |
 | `.gitignore` | list of files Git should ignore (e.g. `data/*.fna*`) |
+| `echo "x/" >> .gitignore` | add a line (`>>` adds; `>` replaces the whole file!) |
 
 ## Reading errors
 - Read the **last line** of a traceback first: it says what went wrong.
@@ -290,6 +336,11 @@ The number on the left of pandas output is the row's original position (the inde
 - `zsh: permission denied: scripts/x.py`: I forgot `python` at the start.
 - `No module named 'pandas'` in yeast-rnaseq: Python scripts need `conda activate bioinfo`; tools need `rnaseq`.
 - Script output didn't change after editing: not saved, or VS Code was editing a copy in another folder (hover over the tab to see its path).
+- `Workflow defines configfile config.yaml but it is not present`: the file isn't saved in the project folder. Check with `ls`.
+- Snakemake `IndentationError` / `SyntaxError`: `input:`, `output:`, `params:`, `shell:` must line up; a comma is missing between list items.
+- `multiqc: command not found` / exit status 127: the tool isn't installed in the active environment.
+- `zsh: command not found: code`: use `open -a "Visual Studio Code" file`, or in VS Code Cmd + Shift + P, "Shell Command: Install 'code' command in PATH".
+- Red squiggles in a Snakefile: VS Code thinks it's plain Python; ignore, or install the Snakemake extension.
 - Yellow squiggle under an import in VS Code: Cmd + Shift + P, "Python: Select Interpreter", choose bioinfo.
 
 ## VS Code
