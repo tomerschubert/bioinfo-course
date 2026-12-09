@@ -5,7 +5,8 @@
 |---|---|
 | `conda activate bioinfo` | for Python scripts, in `~/bioinfo-course` |
 | `conda activate rnaseq` | for the RNA-seq tools, in `~/yeast-rnaseq` |
-| `cd ~/bioinfo-course` / `cd ~/yeast-rnaseq` | go to a project folder |
+| `conda activate opentrons` | for robot protocols, in `~/opentrons-qpcr` |
+| `cd ~/bioinfo-course` / `cd ~/yeast-rnaseq` / `cd ~/opentrons-qpcr` | go to a project folder |
 
 ## Environments (conda)
 An environment is a separate box of installed programs. Keeping tools in different boxes stops them from breaking each other. The active one shows in brackets at the start of the prompt, e.g. `(rnaseq)`.
@@ -14,6 +15,7 @@ An environment is a separate box of installed programs. Keeping tools in differe
 |---|---|---|
 | `bioinfo` | Python 3.12, Biopython, pandas, gh | my Python scripts and GitHub |
 | `rnaseq` | FastQC, fastp, salmon, Snakemake, MultiQC, pandas, Biopython, graphviz | the whole RNA-seq pipeline |
+| `opentrons` | Python 3.12, opentrons, pytest, gh | Opentrons protocols in `~/opentrons-qpcr` |
 
 | Command | What it does |
 |---|---|
@@ -210,6 +212,52 @@ salmon loop:
 - One gene in all samples: `grep "NP_116640.1" results/salmon/*/quant.sf`
 - Fold change = heat shock / control (TPM averages). 55 = 55x up, 0.1 = 10x down. `+1` on both sides avoids dividing by 0.
 
+## Opentrons project (~/opentrons-qpcr)
+Robot: Opentrons **Flex** (the current `opentrons` package only simulates the Flex; OT-2 needs separate software).
+
+| Command | What it does |
+|---|---|
+| `opentrons_simulate protocols/x.py` | run a protocol on the laptop; prints every step |
+| `python scripts/resource_summary.py protocols/x.py` | tips used and uL taken from each tube |
+| `pytest` | run all tests on all protocols (dot = pass, F = fail) |
+
+A protocol's skeleton:
+
+    from opentrons import protocol_api
+    metadata = {"protocolName": "Name", "author": "Tomer"}
+    requirements = {"robotType": "Flex", "apiLevel": "2.20"}
+
+    def run(protocol: protocol_api.ProtocolContext):
+        tips = protocol.load_labware("opentrons_flex_96_tiprack_200ul", "C1")
+        plate = protocol.load_labware("corning_96_wellplate_360ul_flat", "D2")
+        trash = protocol.load_trash_bin("A3")
+        pipette = protocol.load_instrument("flex_1channel_1000", "right", tip_racks=[tips])
+        pipette.transfer(100, plate["A1"], plate["A2"])
+
+| Word | Meaning |
+|---|---|
+| deck slots | Flex grid: rows A to D, columns 1 to 3 (e.g. "C1"); trash usually A3 |
+| `load_labware(name, slot)` | put a plate / tip rack / tube rack / reservoir on the deck |
+| `plate["A1"]` | one well |
+| `plate.rows()[0]` | list of wells across row A (A1..A12) |
+| `plate.wells()[i]` | counts DOWN the columns: A1, B1, C1 ... H1, A2 |
+| `transfer(vol, source, dest)` | pick up tip, aspirate, dispense, drop tip (lists are paired up) |
+| `distribute(vol, source, [wells])` | aspirate once, dispense into many wells; adds a `disposal_volume` (pipette minimum, 5 uL) that is blown out into the trash |
+| `new_tip="once"` | default: one tip for the whole call |
+| `new_tip="always"` | new tip per aspirate (with distribute, that can still be one tip for many wells!) |
+| `mix_after=(3, 50)` | after dispensing, mix 3 times with 50 uL |
+| `pick_up_tip()`, `aspirate(v, where)`, `dispense(v, where)`, `drop_tip()` | the basic steps, for things transfer can't do (e.g. dispense into the trash) |
+| `protocol.comment(f"...")` | print my own note in the simulation |
+
+Lab logic the simulator does NOT check (my job, or the tests'):
+- Off-by-one: Python counts from 0, so sample number 4 is `rows()[3]` = row D.
+- Negative volumes (e.g. a sample more dilute than the target) run silently.
+- An overdrawn tube (needs more than it holds) runs silently.
+- Cross-contamination: a tip that touches one gene's master mix must not go into another gene's wells.
+- Hidden defaults (new_tip, disposal_volume): read the simulation output, check the docs, or ask the AI what defaults it uses.
+
+Normalization (C1V1 = C2V2): sample vol = target conc x final vol / sample conc; water = final vol - sample vol.
+
 ## Moving around (terminal)
 | Command | What it does |
 |---|---|
@@ -308,6 +356,7 @@ The number on the left of pandas output is the row's original position (the inde
 | `git add file` / `git add .` | choose changes to save |
 | `git commit -m "message"` | save a snapshot |
 | `git push` | send commits to GitHub |
+| `gh repo create name --public --source=. --push` | make a new GitHub repo from this folder and upload it |
 | `git log --oneline` | history |
 | `git mv a b` | move/rename a tracked file |
 | `git rm file` | delete a tracked file and record the deletion |
@@ -341,6 +390,12 @@ The number on the left of pandas output is the row's original position (the inde
 - `Workflow defines configfile config.yaml but it is not present`: the file isn't saved in the project folder. Check with `ls`.
 - Snakemake `IndentationError` / `SyntaxError`: `input:`, `output:`, `params:`, `shell:` must line up; a comma is missing between list items.
 - `multiqc: command not found` / exit status 127: the tool isn't installed in the active environment.
+- `opentrons_simulate: error: can't open 'protocols/x.py'`: wrong folder (`pwd`) or wrong file name (type the start and press Tab).
+- `This protocol is designed for an OT-2 robot`: use `"robotType": "Flex"` and Flex labware/slots.
+- `TypeError` on a `transfer(...)` into the trash: transfer only takes wells; use aspirate/dispense/drop_tip.
+- `gh repo ... unknown flag`: a word is missing (e.g. `create`); read the usage line.
+- `git status` in my home folder lists everything: `git init` ran in the wrong folder.
+- Stuck in a screen full of `~` (git log): press `q`.
 - `zsh: command not found: code`: use `open -a "Visual Studio Code" file`, or in VS Code Cmd + Shift + P, "Shell Command: Install 'code' command in PATH".
 - Red squiggles in a Snakefile: VS Code thinks it's plain Python; ignore, or install the Snakemake extension.
 - Yellow squiggle under an import in VS Code: Cmd + Shift + P, "Python: Select Interpreter", choose bioinfo.
