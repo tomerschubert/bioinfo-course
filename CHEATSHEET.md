@@ -6,6 +6,7 @@
 | `conda activate bioinfo` | for Python scripts, in `~/bioinfo-course` |
 | `conda activate rnaseq` | for the RNA-seq tools, in `~/yeast-rnaseq` |
 | `conda activate opentrons` | for robot protocols, in `~/opentrons-qpcr` |
+| `conda activate deseq2` | for running R scripts by hand (Snakemake switches to it on its own) |
 | `cd ~/bioinfo-course` / `cd ~/yeast-rnaseq` / `cd ~/opentrons-qpcr` | go to a project folder |
 
 ## Environments (conda)
@@ -16,6 +17,7 @@ An environment is a separate box of installed programs. Keeping tools in differe
 | `bioinfo` | Python 3.12, Biopython, pandas, gh | my Python scripts and GitHub |
 | `rnaseq` | FastQC, fastp, salmon, Snakemake, MultiQC, pandas, Biopython, graphviz | the whole RNA-seq pipeline |
 | `opentrons` | Python 3.12, opentrons, pytest, gh | Opentrons protocols in `~/opentrons-qpcr` |
+| `deseq2` | R, DESeq2, ggplot2, ggrepel, pheatmap | statistics and plots in `~/yeast-rnaseq` |
 
 | Command | What it does |
 |---|---|
@@ -26,6 +28,8 @@ An environment is a separate box of installed programs. Keeping tools in differe
 | `-c channel` | where conda looks for packages; bioconda = bio tools, conda-forge = everything else |
 | `tool --version` | check a tool installed correctly |
 | `conda env create -f environment.yml` | make an environment from a project's recipe file |
+| `conda env export -n deseq2 --from-history > environment-deseq2.yml` | save an environment's recipe (only the packages I asked for) |
+| `conda run -n deseq2 Rscript x.R` | run one command inside another environment without switching |
 
 Conda installs tools into its own folder (`/opt/anaconda3/envs/...`), so it doesn't matter which folder I'm in when installing.
 
@@ -40,6 +44,7 @@ Conda installs tools into its own folder (`/opt/anaconda3/envs/...`), so it does
 | fastp | cleans reads (trims adapters and bad-quality ends) |
 | salmon | matches reads to genes and counts them |
 | MultiQC | combines all FastQC and fastp reports into one page |
+| DESeq2 (R) | tests which genes really changed, using raw counts and replicates |
 | Snakemake | runs all the steps in order, and only reruns what changed |
 
 - Keep projects side by side, never one Git repo inside another.
@@ -53,10 +58,45 @@ Run from `~/yeast-rnaseq` with `conda activate rnaseq`. The recipes below are th
 | `snakemake -n` | dry run: show what would run and why, without running |
 | `snakemake -c 4` | run everything that's missing or out of date, using 4 cores |
 | `snakemake -c 4 --forceall` | redo every step |
+| `snakemake -c 4 --forcerun deseq2` | redo one rule and everything after it |
 | `snakemake --rulegraph \| dot -Tpng > docs/pipeline.png` | draw the pipeline diagram |
 | `open results/multiqc/multiqc_report.html` | open the combined QC report |
 
-Files: `Snakefile` (the rules), `config.yaml` (settings), `samples.csv` (sample list), `environment.yml` (tools).
+Files: `Snakefile` (the rules), `config.yaml` (settings), `samples.csv` (sample list), `environment.yml` (tools), `environment-deseq2.yml` (R tools).
+
+- `rule all` lists the FINAL files I want. Snakemake works backwards and makes everything in between.
+- A rule's inputs = every file the script reads; outputs = every file it writes, with the exact names the script uses.
+- One script = one rule, even if it makes several files.
+
+### R and DESeq2
+Run R scripts with `conda activate deseq2` then `Rscript scripts/x.R`. In the pipeline: rules `deseq2`, `volcano`, `pca_heatmap`.
+
+| R | What it does | Python version |
+|---|---|---|
+| `x <- 5` | store a value | `x = 5` |
+| `read.csv("f.csv")` | load a table | `pd.read_csv` |
+| `df$col` | one column | `df["col"]` |
+| `df[rows, cols]` | pick rows and columns (blank = all) | `df.loc[...]` |
+| `head(df, 10)` / `dim(df)` | first rows / rows and columns | `df.head(10)` / `df.shape` |
+| `x[1]` | first item (R counts from 1!) | `x[0]` |
+| `order(a, -abs(b))` | sort by a, then by biggest b | `sort_values` |
+| `library(DESeq2)` | load a package | `import` |
+| `saveRDS(x, "f.rds")` / `readRDS("f.rds")` | save / load any R object | pickle |
+
+DESeq2 recipe: raw counts (salmon NumReads, rounded, not TPM) + sample table with condition (control as reference) -> `DESeqDataSetFromMatrix` -> `DESeq` -> `results`.
+
+| Column | Meaning |
+|---|---|
+| `baseMean` | average normalized count (how highly expressed) |
+| `log2FoldChange` | 1 = 2x up, 3.3 = 10x up, -1 = 2x down |
+| `padj` | adjusted p-value; < 0.05 = significant. SMALLER = more significant |
+
+- Significant does not mean big: with deep data tiny changes are significant. Use padj < 0.05 AND |log2FC| > 1.
+- Huge log2FC but not significant = gene with very few reads (noise).
+- Volcano plot: x = log2FC, y = -log10(padj); higher = more significant (y 10 = p 1e-10).
+- PCA: each sample is a dot; PC1 = the biggest difference. Replicates should sit together.
+- Heatmap: red/blue = above/below that gene's average; the trees (dendrograms) join similar rows/columns.
+- My results: 4,546 significant, 2,188 more than 2x; PC1 99% = heat shock vs control.
 
 How a rule looks (indent: 4 spaces for `input:` etc., 8 for their contents):
 
@@ -396,6 +436,11 @@ The number on the left of pandas output is the row's original position (the inde
 - `gh repo ... unknown flag`: a word is missing (e.g. `create`); read the usage line.
 - `git status` in my home folder lists everything: `git init` ran in the wrong folder.
 - Stuck in a screen full of `~` (git log): press `q`.
+- Snakemake `MissingInputException` with two file names glued together (`...htmlresults/...`): a comma is missing between list items.
+- Snakemake "missing provenance/metadata": files were made by hand, not by Snakemake. Not an error; `--forcerun rule` makes them properly.
+- `MissingOutputException`: the rule's output name doesn't match what the script actually saves.
+- Many padj = 0 and a "top 10" in chromosome order: p-values too small to store; sort ties with a second column.
+- ggrepel "unlabeled data points (too many overlaps)": add `max.overlaps = Inf`.
 - `zsh: command not found: code`: use `open -a "Visual Studio Code" file`, or in VS Code Cmd + Shift + P, "Shell Command: Install 'code' command in PATH".
 - Red squiggles in a Snakefile: VS Code thinks it's plain Python; ignore, or install the Snakemake extension.
 - Yellow squiggle under an import in VS Code: Cmd + Shift + P, "Python: Select Interpreter", choose bioinfo.
