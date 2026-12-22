@@ -7,6 +7,7 @@
 | `conda activate rnaseq` | for the RNA-seq tools, in `~/yeast-rnaseq` |
 | `conda activate opentrons` | for robot protocols, in `~/opentrons-qpcr` |
 | `conda activate deseq2` | for running R scripts by hand (Snakemake switches to it on its own) |
+| `conda activate nextflow` | for Nextflow and nf-core, in `~/nextflow-practice` |
 | `cd ~/bioinfo-course` / `cd ~/yeast-rnaseq` / `cd ~/opentrons-qpcr` | go to a project folder |
 
 ## Environments (conda)
@@ -18,6 +19,7 @@ An environment is a separate box of installed programs. Keeping tools in differe
 | `rnaseq` | FastQC, fastp, salmon, Snakemake, MultiQC, pandas, Biopython, graphviz | the whole RNA-seq pipeline |
 | `opentrons` | Python 3.12, opentrons, pytest, gh | Opentrons protocols in `~/opentrons-qpcr` |
 | `deseq2` | R, DESeq2, ggplot2, ggrepel, pheatmap | statistics and plots in `~/yeast-rnaseq` |
+| `nextflow` | Nextflow, nf-core tools, FastQC, fastp | `~/nextflow-practice` (nf-core pipelines bring their own tools in Docker) |
 
 | Command | What it does |
 |---|---|
@@ -298,6 +300,47 @@ Lab logic the simulator does NOT check (my job, or the tests'):
 
 Normalization (C1V1 = C2V2): sample vol = target conc x final vol / sample conc; water = final vol - sample vol.
 
+## Nextflow and nf-core (~/nextflow-practice)
+Nextflow thinks in **channels**: data flows from one **process** to the next. Snakemake thinks in files (which output comes from which input). Repo: https://github.com/tomerschubert/nextflow-practice
+
+| Command / word | What it means |
+|---|---|
+| `nextflow run main.nf` | run my own pipeline |
+| `-resume` | reuse finished jobs (cached) and only run what changed |
+| `process NAME { input / output / script }` | one step; `publishDir "results/x", mode: 'copy'` copies its output somewhere readable |
+| `channel.fromPath("data/*.fastq.gz")` | a channel with one item per file; each item becomes its own job |
+| `emit: reads` then `FASTP.out.reads` | name a process output so the next process can use it |
+| `work/ab/12cd...` | each job's folder: `.command.sh` (what ran), `.command.err` (errors), `.exitcode` |
+| exit status 127 | the tool isn't installed (in the env, or in the container) |
+| `docker run hello-world` | test Docker. Image = the downloaded tool box; container = one running copy |
+| `nf-core pipelines list` | list nf-core pipelines (stars, latest version) |
+| `-profile test,docker` | run a pipeline's tiny built-in test data, with Docker containers |
+| `-c local.config` | extra settings; mine caps jobs at 4 CPUs / 7 GB so they fit my Mac |
+| `--input samplesheet.csv` | nf-core samplesheet: `sample,fastq_1,fastq_2,strandedness` (empty fastq_2 = single-end, `auto` = let salmon decide) |
+
+My nf-core/rnaseq run on the 4 yeast samples (from `~/nextflow-practice/yeast`, one line):
+`nextflow run ../rnaseq-3.28.0 -profile docker -c local.config --input samplesheet.csv --outdir results --fasta ref/<genome>.fa.gz --gtf ref/<genes>.gtf.gz --trimmer fastp --skip_alignment --pseudo_aligner salmon`
+- `--trimmer fastp` = fastp instead of Trim Galore; `--skip_alignment --pseudo_aligner salmon` = salmon only, no STAR. 45 jobs, 17 min.
+- Output: `results/salmon/salmon.merged.gene_tpm.tsv` (and `gene_counts`), `results/multiqc/`.
+- Strandedness: `grep expected_format results/salmon/<sample>/lib_format_counts.json` (SF forward, SR reverse, U unstranded). My data = SR.
+- nf-core vs Snakemake: TPM ~4-5% different (different reference), fold change the same.
+- Ensembl GTF: the file number isn't the release number (release-116 has `...R64-1-1.63.gtf.gz`). List the folder to find the name.
+- Pulling a pipeline was very slow: `git clone --depth 1 --branch 3.28.0 https://github.com/nf-core/rnaseq.git rnaseq-3.28.0`, then `nextflow run ./rnaseq-3.28.0 ...`.
+
+## Disk space
+Tools and intermediate files are huge, results are small (nf-core run: 27 GB of Docker images + 2.8 GB `work/` for 19 MB of results). Before a run, skip steps I don't need (Docker only downloads images for steps that run). After checking results, clean up.
+
+| Command | What it does |
+|---|---|
+| `df -h ~` | how much free disk the Mac has |
+| `du -sh folder` | how big a folder is |
+| `docker system df` | how much Docker images take |
+| `nextflow clean -f` | delete the last run's `work/` folders (can't `-resume` it after) |
+| `docker image prune -a` | delete all unused Docker images (they download again if needed) |
+| `conda clean --all` | delete conda's download cache (environments keep working) |
+
+Habit: measure, delete what can be regenerated (downloads, `work/`, images, caches), measure again. Never delete raw data or results I can't remake.
+
 ## Moving around (terminal)
 | Command | What it does |
 |---|---|
@@ -444,6 +487,11 @@ The number on the left of pandas output is the row's original position (the inde
 - `zsh: command not found: code`: use `open -a "Visual Studio Code" file`, or in VS Code Cmd + Shift + P, "Shell Command: Install 'code' command in PATH".
 - Red squiggles in a Snakefile: VS Code thinks it's plain Python; ignore, or install the Snakemake extension.
 - Yellow squiggle under an import in VS Code: Cmd + Shift + P, "Python: Select Interpreter", choose bioinfo.
+- Nextflow `Cannot find script file: ../rnaseq-3.28.0` / `configuration file does not exist`: wrong folder. Relative paths only work from where the command expects; run `pwd`.
+- Nextflow `Process X terminated with an error exit status (127)`: the tool is missing in the environment (or Docker isn't running).
+- `command not found: docker` right after installing: open Docker Desktop, then a new terminal tab.
+- `command not found: nf-core`: the `nextflow` env isn't active (and it's `nf-core pipelines list`, plural).
+- curl downloads a tiny file / 404 Not Found: the URL is wrong. List the folder and copy the real file name.
 
 ## VS Code
 - New file in the right place: right-click the folder, New File, type only the name.
